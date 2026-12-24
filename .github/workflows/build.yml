@@ -1,0 +1,132 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.50.4'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      # Keep the same signing key between builds so new APKs install over old ones.
+      - name: Restore signing key
+        id: key
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: wsb-signing-key-v1
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - run: flutter build appbundle --release
+      - name: Save signing key
+        if: steps.key.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: wsb-signing-key-v1
+      - name: Collect
+        run: |
+          VER=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk "out/WidiSecondBrain-v${VER}.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "out/WidiSecondBrain-v${VER}.aab"
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep 'SHA256' > out/signing-fingerprint.txt || true
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/*
+
+  macos:
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - name: Package DMG and zip
+        run: |
+          VER=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
+          APP="build/macos/Build/Products/Release/Widi Second Brain.app"
+          ls "build/macos/Build/Products/Release/"
+          codesign --force --deep --sign - "$APP"
+          mkdir -p out dmg
+          cp -R "$APP" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Widi Second Brain" -srcfolder dmg -ov -format UDZO "out/WidiSecondBrain-v${VER}.dmg"
+          ditto -c -k --keepParent "$APP" "out/WidiSecondBrain-v${VER}-mac.zip"
+          ls -la out
+      - name: Launch smoke test
+        run: |
+          APP="build/macos/Build/Products/Release/Widi Second Brain.app"
+          open "$APP"
+          sleep 12
+          pgrep -fl "Widi Second Brain" || (echo "app did not stay open" && exit 1)
+          screencapture -x out/mac-screenshot.png || true
+          pkill -f "Widi Second Brain" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: out/*
+
+  release:
+    needs: [android, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: (cd dist && sha256sum *.apk *.aab *.dmg *.zip > SHA256SUMS.txt) && ls -la dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            NOTES="docs/rilis/${TAG}.md"
+            [ -f "$NOTES" ] || NOTES=README.md
+            gh release create "$TAG" dist/* --title "Widi Second Brain ${TAG}" --notes-file "$NOTES"
+          else
+            TAG="build-${GITHUB_RUN_NUMBER}"
+            gh release create "$TAG" dist/* --prerelease --target "$GITHUB_SHA" --title "Build uji ${GITHUB_RUN_NUMBER}" --notes "Build otomatis dari ${GITHUB_SHA::7}. Untuk pengujian."
+          fi
