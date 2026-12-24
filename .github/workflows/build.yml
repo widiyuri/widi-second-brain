@@ -50,6 +50,7 @@ jobs:
           key: wsb-signing-key-v1
       - run: flutter pub get
       - run: flutter build apk --release
+      - run: flutter build apk --release --split-per-abi --target-platform android-arm64
       - run: flutter build appbundle --release
       - name: Save signing key
         if: steps.key.outputs.cache-hit != 'true'
@@ -61,10 +62,24 @@ jobs:
         run: |
           VER=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
           mkdir -p out
-          cp build/app/outputs/flutter-apk/app-release.apk "out/WidiSecondBrain-v${VER}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "out/WidiSecondBrain-v${VER}-universal.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "out/WidiSecondBrain-v${VER}.apk"
           cp build/app/outputs/bundle/release/app-release.aab "out/WidiSecondBrain-v${VER}.aab"
           keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep 'SHA256' > out/signing-fingerprint.txt || true
           ls -la out
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and open the APK on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash tool/emulator_smoke.sh out/WidiSecondBrain-v*-universal.apk out
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -116,7 +131,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - run: (cd dist && sha256sum *.apk *.aab *.dmg *.zip > SHA256SUMS.txt) && ls -la dist
+      - run: (cd dist && rm -f android-logcat.txt && sha256sum *.apk *.aab *.dmg *.zip > SHA256SUMS.txt) && ls -la dist
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

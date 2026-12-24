@@ -12,7 +12,8 @@ Buka halaman [Releases](../../releases) lalu ambil:
 
 | Perangkat | File |
 |---|---|
-| HP Android | `WidiSecondBrain-v1.0.0.apk` |
+| HP Android (hampir semua HP sekarang) | `WidiSecondBrain-v1.0.0.apk` (arm64, lebih kecil) |
+| HP Android lama atau emulator | `WidiSecondBrain-v1.0.0-universal.apk` |
 | Mac (macOS 12 ke atas, Apple Silicon dan Intel) | `WidiSecondBrain-v1.0.0.dmg` |
 
 **Android:** buka file APK, izinkan "instal dari sumber ini" bila diminta.
