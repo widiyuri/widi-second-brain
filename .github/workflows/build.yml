@@ -5,6 +5,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag rilis resmi, misal v1.0.0 (kosong = build uji)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -136,11 +141,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            TAG="${GITHUB_REF#refs/tags/}"
+          INPUT_TAG="${{ github.event.inputs.release_tag }}"
+          if [[ -n "$INPUT_TAG" || "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="${INPUT_TAG:-${GITHUB_REF#refs/tags/}}"
             NOTES="docs/rilis/${TAG}.md"
             [ -f "$NOTES" ] || NOTES=README.md
-            gh release create "$TAG" dist/* --title "Widi Second Brain ${TAG}" --notes-file "$NOTES"
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Widi Second Brain ${TAG}" --notes-file "$NOTES"
           else
             TAG="build-${GITHUB_RUN_NUMBER}"
             gh release create "$TAG" dist/* --prerelease --target "$GITHUB_SHA" --title "Build uji ${GITHUB_RUN_NUMBER}" --notes "Build otomatis dari ${GITHUB_SHA::7}. Untuk pengujian."
