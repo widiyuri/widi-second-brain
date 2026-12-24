@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "id.uwais.widi_second_brain"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // some plugins (flutter_local_notifications, androidx.core) need API 37 to compile
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
