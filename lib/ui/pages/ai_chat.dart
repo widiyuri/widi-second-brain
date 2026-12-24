@@ -288,7 +288,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
             child: Row(
               children: [
                 Expanded(
-                  child: WorkspacePicker(value: ws, label: 'Konteks workspace', onChanged: (v) => setState(() => ws = v)),
+                  child: WorkspacePicker(value: ws, label: 'Workspace', onChanged: (v) => setState(() => ws = v)),
                 ),
                 const SizedBox(width: 8),
                 FilterChip(

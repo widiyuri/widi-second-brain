@@ -110,7 +110,7 @@ Future<void> showCreateMenu(BuildContext context, WidgetRef ref, {String? worksp
         child: GridView.count(
           shrinkWrap: true,
           crossAxisCount: MediaQuery.sizeOf(c).width > 600 ? 4 : 2,
-          childAspectRatio: 2.3,
+          childAspectRatio: MediaQuery.sizeOf(c).width > 600 ? 2.3 : 1.9,
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
           children: [

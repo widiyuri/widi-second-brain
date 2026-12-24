@@ -103,7 +103,7 @@ ThemeData buildTheme(Brightness brightness) {
       indicatorColor: scheme.primary.withValues(alpha: 0.18),
       surfaceTintColor: Colors.transparent,
       height: 68,
-      labelTextStyle: WidgetStatePropertyAll(text.labelSmall?.copyWith(fontWeight: FontWeight.w600)),
+      labelTextStyle: WidgetStatePropertyAll(text.labelSmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 10.5, letterSpacing: -0.1)),
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: dark ? const Color(0xFF0B0F2B) : Colors.white,
